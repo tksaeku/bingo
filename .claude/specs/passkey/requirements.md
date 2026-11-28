@@ -54,7 +54,7 @@ See the out-of-scope list in [`README.md`](README.md).
 
 ### Client
 
-- **AC-P13** `/cards`, `/stats` and `/passkeys` render the unlock screen until `GET /api/admin/verify` succeeds, and render a neutral loading state while that first check runs (no flash of the unlock screen for a signed-in browser). Unlocking on any of them unlocks all three.
+- **AC-P13** `/cards`, `/stats` and `/passkeys` render the unlock screen until `GET /api/admin/verify` succeeds, and render a neutral loading state while that first check runs (no flash of the unlock screen for a signed-in browser). Unlocking on any of them unlocks all three. Each open tab checks the session again when it becomes visible, is restored from the back/forward cache, or hears another tab sign in or lock, so a tab never keeps showing a stale locked or unlocked state.
 - **AC-P14** The unlock screen's primary action is **Unlock with passkey**. When the browser does not support WebAuthn, the passkey action is hidden and the admin-key form is shown directly.
 - **AC-P15** A cancelled or timed-out passkey prompt shows a short, non-alarming message ("Passkey prompt was dismissed.") and leaves the screen usable. A server rejection shows "That passkey wasn't recognized." When adding a passkey on a device that already holds one of the app's passkeys (for example, one synced through Google Password Manager or iCloud Keychain), the browser refuses and the dialog shows "This device already has a passkey for bingo. Lock, then use Unlock with passkey."
 - **AC-P16** After a key sign-in on a browser that supports passkeys, the page offers to add a passkey for this device. Dismissing the offer keeps the page unlocked.

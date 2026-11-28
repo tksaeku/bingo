@@ -4,6 +4,7 @@ import { ThemeProvider } from 'styled-components';
 import BingoBoard from './components/BingoBoard/BingoBoard';
 import Leaderboard from './components/Leaderboard/Leaderboard';
 import { usePageViewTracking } from './hooks/usePageViewTracking';
+import { useReloadOnNewRelease } from './hooks/useReloadOnNewRelease';
 import CardsPage from './pages/CardsPage/CardsPage';
 import PasskeysPage from './pages/PasskeysPage/PasskeysPage';
 import StatsPage from './pages/StatsPage/StatsPage';
@@ -30,6 +31,7 @@ import { theme } from './theme';
 /** App shell: header navigation, footer and routes. The admin pages have no nav links: they are reached at /cards, /stats and /passkeys, all behind the admin unlock screen. Needs a Router ancestor. */
 const App = (): ReactElement => {
   usePageViewTracking();
+  useReloadOnNewRelease();
 
   return (
     <ThemeProvider theme={theme}>
