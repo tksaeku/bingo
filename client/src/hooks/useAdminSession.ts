@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { PASSKEY_REJECTED_MESSAGE, SESSION_ENDED_MESSAGE } from '../constants';
-import { adminApi, authApi } from '../services/api';
+import { authApi } from '../services/api';
 import { getAdminSessionSnapshot, setAdminSession, subscribeToAdminSession } from '../services/adminSessionStore';
-import { getErrorMessage, getErrorStatus, getIsCanceled, getIsUnauthorized } from '../services/apiErrors';
+import {
+  announceAdminSessionChange,
+  subscribeToAdminSessionChecks,
+  verifyAdminSession,
+} from '../services/adminSessionSync';
+import { getErrorMessage, getErrorStatus, getIsUnauthorized } from '../services/apiErrors';
 import { PasskeyAlreadyRegisteredError } from '../services/PasskeyAlreadyRegisteredError';
 import { PasskeyDismissedError } from '../services/PasskeyDismissedError';
 import {
@@ -41,7 +46,9 @@ interface UseAdminSessionResult {
 
 /**
  * The shared admin session. The first mount while the status is `checking` asks the server whether
- * the session cookie is valid; every instance reads the same store, so unlocking one page unlocks all.
+ * the session cookie is valid, and the server is asked again whenever the tab becomes visible, the
+ * page is restored from the back/forward cache, or another tab signs in or locks. Every instance
+ * reads the same store, so unlocking one page unlocks all; signing in or locking tells the other tabs.
  */
 export function useAdminSession(): UseAdminSessionResult {
   const { status, message } = useSyncExternalStore(subscribeToAdminSession, getAdminSessionSnapshot);
@@ -50,26 +57,12 @@ export function useAdminSession(): UseAdminSessionResult {
   const [justSignedInWithKey, setJustSignedInWithKey] = useState(false);
 
   useEffect(() => {
-    if (getAdminSessionSnapshot().status !== 'checking') {
-      return undefined;
+    if (getAdminSessionSnapshot().status === 'checking') {
+      void verifyAdminSession();
     }
-    const controller = new AbortController();
-    const check = async (): Promise<void> => {
-      try {
-        await adminApi.verify(controller.signal);
-        if (!controller.signal.aborted) {
-          setAdminSession('unlocked');
-        }
-      } catch (error) {
-        if (!controller.signal.aborted && !getIsCanceled(error)) {
-          setAdminSession('locked');
-        }
-      }
-    };
-    void check();
-    return () => {
-      controller.abort();
-    };
+    return subscribeToAdminSessionChecks(() => {
+      void verifyAdminSession();
+    });
   }, []);
 
   /** Runs one busy-guarded action; the action returns its result or throws. */
@@ -102,6 +95,7 @@ export function useAdminSession(): UseAdminSessionResult {
       async () => {
         await runPasskeyUnlock();
         setAdminSession('unlocked');
+        announceAdminSessionChange();
       },
       undefined,
       (error) => {
@@ -127,6 +121,7 @@ export function useAdminSession(): UseAdminSessionResult {
           await authApi.signInWithKey(trimmedKey);
           setJustSignedInWithKey(getSupportsPasskeys());
           setAdminSession('unlocked');
+          announceAdminSessionChange();
           return true;
         },
         false,
@@ -167,6 +162,7 @@ export function useAdminSession(): UseAdminSessionResult {
         await authApi.signOut();
         setJustSignedInWithKey(false);
         setAdminSession('locked');
+        announceAdminSessionChange();
       },
       undefined,
       (error) => getErrorMessage(error, 'Could not lock the session.'),
@@ -177,6 +173,7 @@ export function useAdminSession(): UseAdminSessionResult {
     setActionError(null);
     setJustSignedInWithKey(false);
     setAdminSession('locked', SESSION_ENDED_MESSAGE);
+    announceAdminSessionChange();
   }, []);
 
   return {

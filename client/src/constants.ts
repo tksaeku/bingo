@@ -64,3 +64,6 @@ export const ANALYTICS_MAX_OFFSET_MS = 300_000;
 
 /** How often the stats dashboard refreshes itself. */
 export const ANALYTICS_SUMMARY_REFRESH_INTERVAL_MS = 60_000;
+
+/** Shortest gap between two checks for a newer release when the tab keeps becoming visible. */
+export const RELEASE_CHECK_MIN_INTERVAL_MS = 60_000;

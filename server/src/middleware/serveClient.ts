@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 
@@ -8,13 +8,20 @@ export const DEFAULT_CLIENT_DIST_PATH = path.resolve(__dirname, '../../../client
 /** Hashed build assets never change, so browsers may cache them for a year. */
 const ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
-/** `index.html` must always be revalidated so a new release is picked up immediately. */
+/**
+ * `index.html` must always be revalidated so a new release is picked up immediately. Revalidation
+ * relies on an ETag computed from the page's content: the build stamps every file with the same
+ * modification time and releases produce pages of the same size, so a size-and-mtime ETag (the
+ * `express.static` default) would match across releases and keep browsers on the old page.
+ */
 const INDEX_CACHE_CONTROL = 'no-cache';
 
 /**
  * Serves the built client: static files from `clientDistPath`, plus an SPA fallback that returns
  * `index.html` for any other GET outside `/api`. Returns `null` when the build directory is missing
  * (local API-only development and tests), so the server still runs without a client build.
+ * `index.html` is read once at startup and sent from memory, so Express derives its ETag from the
+ * content and sends no Last-Modified date.
  */
 export function createClientRouter(clientDistPath: string): Router | null {
   const indexPath = path.join(clientDistPath, 'index.html');
@@ -22,14 +29,23 @@ export function createClientRouter(clientDistPath: string): Router | null {
     return null;
   }
 
+  const indexHtml = readFileSync(indexPath, 'utf8');
+  const sendIndex = (response: Response): void => {
+    response.setHeader('Cache-Control', INDEX_CACHE_CONTROL);
+    response.type('html').send(indexHtml);
+  };
+
   const router = express.Router();
+
+  router.get('/index.html', (_request: Request, response: Response): void => {
+    sendIndex(response);
+  });
 
   router.use(
     express.static(clientDistPath, {
       index: false,
-      setHeaders: (response: Response, filePath: string): void => {
-        const isIndex = path.basename(filePath) === 'index.html';
-        response.setHeader('Cache-Control', isIndex ? INDEX_CACHE_CONTROL : ASSET_CACHE_CONTROL);
+      setHeaders: (response: Response): void => {
+        response.setHeader('Cache-Control', ASSET_CACHE_CONTROL);
       },
     }),
   );
@@ -40,8 +56,7 @@ export function createClientRouter(clientDistPath: string): Router | null {
       next();
       return;
     }
-    response.setHeader('Cache-Control', INDEX_CACHE_CONTROL);
-    response.sendFile(indexPath);
+    sendIndex(response);
   });
 
   return router;

@@ -35,7 +35,7 @@ Per package: `npm run <script> -w client` / `-w server`. Seed options: `npm run 
 Layered route → service → repository:
 
 - `index.ts` — entry point; loads env, calls `createApp()`, listens on `PORT`.
-- `app.ts` — `createApp()` factory: CORS allow-list, JSON body limit, rate limiting, feature routers, the built client (static files + SPA fallback via `middleware/serveClient.ts`, skipped when `client/dist` is missing), 404 + error middleware. Tests import this directly.
+- `app.ts` — `createApp()` factory: CORS allow-list, JSON body limit, rate limiting, feature routers, the built client (static files + SPA fallback via `middleware/serveClient.ts`, skipped when `client/dist` is missing; `index.html` is sent from memory with `no-cache` and a content-derived ETag, since the build gives every file the same modification time), 404 + error middleware. Tests import this directly.
 - `features/<feature>/` — one folder per resource (`options`, `leaderboard`, `admin`, `analytics`, `adminAuth`): router assembler, one handler file per endpoint, a service holding business rules, Zod schemas, co-located `.test.ts` files.
 - `features/adminAuth/` — passkey and session auth: `/api/auth` (key sign-in, sign-out, passkey sign-in) and `/api/admin/passkeys` (register, list, delete). `adminAuthService` holds the rules, `signedToken` signs the session and challenge cookies (HMAC, key derived from `ADMIN_KEY`), and `webAuthnAdapter` wraps `@simplewebauthn/server` so tests inject a fake. Spec: `.claude/specs/passkey/`.
 - `repositories/` — the only code that touches Firestore (one class per PascalCase file). Typed converters map Firestore `Timestamp` → ISO strings. `FirestoreAdminPasskeyRepository` stores passkeys in `adminPasskeys` (doc ID = credential ID).
@@ -50,7 +50,7 @@ Thin client — all rules that matter (validation, dedupe, win counting, auth) a
 
 - `components/<Name>/` — folder per component: `<Name>.tsx`, `<Name>.styles.ts` (styled-components), `<Name>.test.tsx`.
 - `pages/` — route-level components.
-- `hooks/` — data hooks (`useOptions`, `useLeaderboard`, `useAnalyticsSummary`, `usePasskeys`) returning `{ data, loading, error, refetch }`, and `useAdminSession`, the shared admin session state (verify, unlock with passkey or key, add a passkey, lock) backed by `services/adminSessionStore.ts`.
+- `hooks/` — data hooks (`useOptions`, `useLeaderboard`, `useAnalyticsSummary`, `usePasskeys`) returning `{ data, loading, error, refetch }`, and `useAdminSession`, the shared admin session state (verify, unlock with passkey or key, add a passkey, lock) backed by `services/adminSessionStore.ts` and kept in step with the server and other tabs by `services/adminSessionSync.ts`. `useReloadOnNewRelease` (mounted in `App`) reloads a tab returning to view when `services/releaseCheck.ts` finds a newer release live.
 - `game/` — pure, framework-free game logic (board generation, win detection, saved-board validation).
 - `services/api.ts` — the only place that calls the HTTP API.
 - `types.ts`, `constants.ts`, `theme.ts` — shared types, constants and design tokens.

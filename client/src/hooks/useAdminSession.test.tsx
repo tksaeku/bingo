@@ -55,6 +55,51 @@ describe('useAdminSession', () => {
     });
   });
 
+  describe('later checks', () => {
+    it('unlocks a locked page when the tab becomes visible with a valid session', async () => {
+      setAdminSession('locked');
+      vi.mocked(adminApi.verify).mockResolvedValue(undefined);
+      const { result } = renderHook(() => useAdminSession());
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      await waitFor(() => expect(result.current.status).toBe('unlocked'));
+    });
+
+    it('locks an unlocked page when the tab becomes visible after the session ended', async () => {
+      setAdminSession('unlocked');
+      vi.mocked(adminApi.verify).mockRejectedValue(createAxiosError(401, 'Unauthorized'));
+      const { result } = renderHook(() => useAdminSession());
+
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      await waitFor(() => expect(result.current.status).toBe('locked'));
+      expect(result.current.error).toBe(SESSION_ENDED_MESSAGE);
+    });
+
+    it('tells the other tabs after signing in', async () => {
+      setAdminSession('locked');
+      vi.mocked(authApi.signInWithKey).mockResolvedValue(undefined);
+      const otherTab = new BroadcastChannel('bingo-admin-session');
+      const onMessage = vi.fn();
+      otherTab.addEventListener('message', onMessage);
+      const { result } = renderHook(() => useAdminSession());
+
+      await act(async () => {
+        await result.current.unlockWithKey('secret');
+      });
+
+      await waitFor(() => expect(onMessage).toHaveBeenCalledTimes(1));
+      otherTab.close();
+    });
+  });
+
   it('shares the status between two hook instances', async () => {
     setAdminSession('locked');
     vi.mocked(authApi.signInWithKey).mockResolvedValue(undefined);
