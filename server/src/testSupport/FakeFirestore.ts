@@ -202,14 +202,17 @@ function getIsPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
 
-/** Merges `incoming` into `existing` field by field, applying FieldValue.increment sentinels. */
+/**
+ * Merges `incoming` into `existing` field by field, applying FieldValue.increment sentinels.
+ * Like Firestore, a non-empty map merges key by key while an empty map replaces the stored field.
+ */
 function mergeDocument(existing: Record<string, unknown>, incoming: Record<string, unknown>): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...existing };
   Object.entries(incoming).forEach(([key, value]) => {
     if (value instanceof FieldValue && 'operand' in value) {
       const current = typeof merged[key] === 'number' ? (merged[key] as number) : 0;
       merged[key] = current + (value.operand as number);
-    } else if (getIsPlainObject(value)) {
+    } else if (getIsPlainObject(value) && Object.keys(value).length > 0) {
       merged[key] = mergeDocument(getIsPlainObject(merged[key]) ? merged[key] : {}, value);
     } else {
       merged[key] = value;

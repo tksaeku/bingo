@@ -99,6 +99,17 @@ describe('FirestoreAnalyticsRepository', () => {
       expect(totals.events.first_mark).toBe(2);
     });
 
+    it('keeps funnel steps counted once when a batch in between reaches no new step', async () => {
+      const { repository, database } = createRepository();
+      await repository.recordBatch(input([event('page_view', { route: 'play' }), event('board_started')]));
+      await repository.recordBatch(input([event('page_view', { route: 'leaderboard' })]));
+      await repository.recordBatch(input([event('board_restored'), event('first_mark')]));
+      const totals = await getTotals(repository);
+      expect(totals.funnel).toEqual({ visited: 1, played: 1, marked: 1, won: 0, submitted: 0 });
+      const visitorDay: any = database.getRawDocuments('analyticsVisitorDays').get(`2026-11-27_${VISITOR_ID}`);
+      expect(visitorDay.steps).toEqual({ visited: true, played: true, marked: true });
+    });
+
     it('counts a visitor again on a new day and for a different visitor', async () => {
       const { repository } = createRepository();
       await repository.recordBatch(input([event('board_started')]));

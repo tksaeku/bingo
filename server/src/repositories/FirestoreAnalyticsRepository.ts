@@ -96,7 +96,8 @@ export class FirestoreAnalyticsRepository implements AnalyticsRepository {
           visitorId: input.visitorId,
           day: input.day,
           ...(plan.isFirstBatchOfDay ? { deviceType: input.deviceType } : {}),
-          steps: Object.fromEntries(plan.newSteps.map((step) => [step, true])),
+          // A merge write treats an empty map as a value and would wipe the stored steps, so `steps` is written only when it gains one.
+          ...(plan.newSteps.length > 0 ? { steps: Object.fromEntries(plan.newSteps.map((step) => [step, true])) } : {}),
           eventCount: plan.eventCount,
           expireAt: Timestamp.fromDate(expireAt),
         },
