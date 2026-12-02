@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from 'styled-components';
-import BingoBoard from './components/BingoBoard/BingoBoard';
+import SeasonClosed from './components/SeasonClosed/SeasonClosed';
 import Leaderboard from './components/Leaderboard/Leaderboard';
 import { usePageViewTracking } from './hooks/usePageViewTracking';
 import { useReloadOnNewRelease } from './hooks/useReloadOnNewRelease';
@@ -69,7 +69,7 @@ const App = (): ReactElement => {
 
         <Main>
           <Routes>
-            <Route path="/" element={<BingoBoard />} />
+            <Route path="/" element={<SeasonClosed />} />
             <Route path="/cards" element={<CardsPage />} />
             <Route path="/options" element={<Navigate to="/cards" replace />} />
             <Route path="/leaderboard" element={<Leaderboard />} />

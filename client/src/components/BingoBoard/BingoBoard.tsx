@@ -49,7 +49,7 @@ function formatCount(count: number): string {
 }
 
 /** Page title, lead copy and decorative orb. */
-const BingoHero = (): ReactElement => (
+export const BingoHero = (): ReactElement => (
   <BoardHero>
     <Eyebrow>A little game for the big moments</Eyebrow>
     <HeroTitle>
