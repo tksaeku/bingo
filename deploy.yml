@@ -1,0 +1,52 @@
+# Deploy configuration read by the tkdeploy skill. Schema:
+# ~/Projects/claude-config/skills/tkdeploy/references/config-schema.md
+# Firebase App Hosting builds and rolls out every push to main, so deploy.run waits for that rollout.
+app: bingo
+repo: tksaeku/bingo
+url: https://bingo.wemove.dance
+docs: CLAUDE.md
+skills: [tkfirebase]
+
+git:
+  flow: pr-merge
+  base: main
+  never_commit:
+    - docs/**
+    - '**/.DS_Store'
+    - '**/.env'
+    - '**/.env.*'
+    - '**/serviceAccountKey.json'
+
+preflight:
+  commands:
+    - npm run check
+
+deploy:
+  dry_run: scripts/deploy.sh --dry-run
+  run: scripts/deploy.sh
+  success_output: bingo deploy complete
+
+host:
+  logs: gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="bingo"' --project bingo-e1be7 --freshness 10m --limit 100 --format 'value(timestamp,severity,textPayload)'
+
+checks:
+  - name: API health (200 = server is up)
+    url: https://bingo.wemove.dance/api/health
+    expect_status: 200
+  - name: Site root (200 = client served with SPA fallback)
+    url: https://bingo.wemove.dance/
+    expect_status: 200
+  - name: Leaderboard read (200 = Firestore reachable)
+    url: https://bingo.wemove.dance/api/leaderboard
+    expect_status: 200
+  - name: Admin route rejects a missing session (401 = requireAdmin mounted)
+    url: https://bingo.wemove.dance/api/admin/passkeys
+    expect_status: 401
+  - name: Unknown API route (404 = JSON 404 handler, not the SPA fallback)
+    url: https://bingo.wemove.dance/api/nope
+    expect_status: 404
+
+manual_checks:
+  - Open the Play page on a phone and check the layout.
+  - Open the Leaderboard page.
+  - Unlock an admin page (/cards) with a passkey.
