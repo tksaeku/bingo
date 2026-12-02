@@ -2,6 +2,7 @@
 
 ## Game
 
+- **AC-G0** The game is closed for the season: the Play page (`/`) shows the Bingo hero and a "See you next year!" message in place of the board (`SeasonClosed`). The rules below describe the board (`BingoBoard`), which is not routed while the season is closed.
 - **AC-G1** A board is 5×5 (25 cells). The center cell (index 12) is a pre-marked "FREE" cell.
 - **AC-G2** The other 24 cells are distinct options drawn uniformly at random (Fisher–Yates) from the option pool.
 - **AC-G3** If the pool has fewer than 24 options the board is not generated and the player sees a clear "not enough options" message.
